@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Two-point perspective</title>
+<meta name="claude:search" content="Interactive two-point perspective construction drawing for architecture students. Drag the station point, picture plane, horizon line and a gabled house in plan and watch the perspective redraw. Looks like a classic plan-over-perspective drafting sheet.">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#fbfcfd;--bg:#e6ebf1;--view:#eef2f7;--ink:#18212f;--blue:#0b8f7a;--red:#d1226b;--pp:#2459e8;--soft:#6b7a8c;--fill:#e3e9f0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--paper:#161d27;--bg:#0f141b;--view:#1b2430;--ink:#e8eef5;--blue:#2fc4a8;--red:#ff5c9a;--pp:#7a9bff;--soft:#93a3b5;--fill:#26323f;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 15px/1.5 Poppins,"Century Gothic",sans-serif}
+.tb{padding:12px 16px 4px}h1{font-size:22px;font-weight:500;margin:0}.tb p{margin:0;color:var(--soft)}
+a{color:var(--pp)}
+main{display:grid;grid-template-columns:250px 1fr;gap:12px;padding:8px 16px 16px;align-items:start}main.nop{grid-template-columns:1fr}
+aside{background:var(--paper);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:14px;font-size:13px}
+aside h2{font-size:12px;font-weight:500;color:var(--soft);margin:0 0 6px}aside p{margin:0 0 4px}
+button{font:inherit;font-size:13px;color:var(--ink);background:var(--paper);border:1px solid var(--soft);border-radius:8px;min-height:44px;padding:0 8px;cursor:pointer;white-space:nowrap}
+button:focus-visible,a:focus-visible{outline:3px solid var(--pp);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.row{display:flex;gap:6px}.row button{flex:1;padding:0 4px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.tgz{display:inline-block;border-radius:9px;padding:0 8px;color:#fff;font-size:11px;margin-right:6px}
+dl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:0}dd{margin:0;text-align:right}
+#hint{color:var(--soft);font-size:12px}
+#st{min-width:0;display:flex;flex-direction:column}#showset{align-self:flex-start;position:sticky;top:8px;z-index:2;margin-bottom:8px}
+svg{display:block;width:100%;height:calc(100vh - 150px);min-height:480px;background:var(--paper);border-radius:12px;touch-action:none;user-select:none}
+[data-d]{cursor:grab}
+.ghost{opacity:.5}.ghost *{fill:none!important;stroke-dasharray:4 3!important}
+@media(max-width:760px){main{grid-template-columns:1fr}#st{order:-1}#showset{align-self:stretch;order:2;position:static;margin:8px 0 0}svg{height:80vh;min-height:420px}}
+</style></head><body>
+<div class="tb"><h1>Two-Point Perspective</h1><p>Prompted by Ar. Jaenal Arifin</p>
+<p><a href="https://www.jae-arif.com" target="_blank" rel="noopener">www.jae-arif.com</a></p>
+<p>Drag the SP, PP, HL, house and rotate handle. Scroll to zoom.</p></div>
+<main><aside id="panel">
+<button id="hideset">Hide settings</button>
+<section><h2>Projection lines</h2><div class="row">
+<button id="maj" aria-pressed="true"><i class="dot" style="background:var(--blue)"></i>Major lines</button>
+<button id="min" aria-pressed="false"><i class="dot" style="background:var(--red)"></i>Minor lines</button></div></section>
+<section><h2>Model</h2><div class="row"><button id="ext">Exterior</button><button id="int">Interior</button></div></section>
+<section><h2>Legend</h2>
+<p><b class="tgz" style="background:var(--red)">SP</b>Station point, the eye</p>
+<p><b class="tgz" style="background:var(--pp)">PP</b>Picture plane, the glass</p>
+<p><b class="tgz" style="background:var(--blue)">HL</b>Horizon line, eye level</p>
+<p><b class="tgz" style="background:var(--blue)">VL VR</b>Vanishing points</p></section>
+<section><h2>View</h2><div class="row"><button id="zin">Zoom in</button><button id="zout">Zoom out</button><button id="home">Reset view</button></div>
+<p style="color:var(--soft);font-size:12px;margin-top:6px">Scroll to zoom, drag the background to pan, pinch on touch.</p></section>
+<section><h2>Compare</h2><div class="row"><button id="pin">Pin this view</button><button id="unpin">Remove pin</button></div>
+<button id="reset" style="width:100%;margin-top:6px">Reset all</button></section>
+<section><h2>Readout</h2><dl id="ro"></dl></section>
+<p id="hint"></p>
+</aside>
+<div id="st"><button id="showset" hidden>Settings</button>
+<svg id="s" aria-label="Plan above, perspective below. Drag points and objects."></svg></div></main>
+<script>
+const W=4,L=5,E=3,R=4.2,svg=document.getElementById('s');
+let GL=13,FR=[-6,5,12,12];
+const init=()=>({a:30,m:[.5,3.2],dP:0,dV:0,cab:2.8,ch:1.5,pp:0,sx:1.4,sy:-4.5,h:1.6,door:1.4,win:1.5,tb:[1.2,1.2],pe:[5,.6],pi:[.6,2]});
+let st=init(),mode='ext',maj=true,min=false,hgt=true,ghost='',drag=null,box=null,k=.03,G,Lg,O,persp='',front='',view=null;
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const at=(g,l)=>[O[0]+G[0]*g+Lg[0]*l,O[1]+G[1]*g+Lg[1]*l];
+const t=p=>(st.pp-st.sy)/(p[1]-st.sy);
+const X=p=>st.sx+(p[0]-st.sx)*t(p);
+const V=(p,z)=>[X(p),GL-st.h-(z-st.h)*t(p)];
+const P=p=>[p[0],-p[1]+st.dP];
+const at3=(g,l,z)=>[...at(g,l),z];
+const V3=q=>V(q,q[2]);
+const path=(q,close,col='ink',w=1.3,dash='',fill='none',extra='')=>`<path d="M${q.map(p=>p[0].toFixed(3)+' '+p[1].toFixed(3)).join('L')}${close?'Z':''}" fill="${fill=='none'?fill:`var(--${fill})`}" stroke="var(--${col})" stroke-width="${w}" stroke-dasharray="${dash}" stroke-linejoin="round" vector-effect="non-scaling-stroke" ${extra}/>`;
+const line=(a,b,col,w,dash)=>path([a,b],0,col,w,dash);
+const text=(p,s,col='soft',anchor='start')=>`<text x="${p[0]}" y="${p[1]}" fill="var(--${col})" font-size="${10*k}" font-weight="300" text-anchor="${anchor}">${s}</text>`;
+const dot=(p,col,r=5)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${r*k}" fill="var(--${col})"/>`;
+const hit=(d,q,close)=>`<path data-d="${d}" d="M${q.join('L')}${close?'Z':''}" fill="${close?'transparent':'none'}" stroke="transparent" stroke-width="${22*k}"/>`;
+
+const tag=(p,s,col,anchor='start')=>{const w=(s.length*6.3+14)*k,h=18*k,x=anchor=='middle'?p[0]-w/2:p[0];return `<rect x="${x}" y="${p[1]-h/2}" width="${w}" height="${h}" rx="${h/2}" fill="var(--${col})"/><text x="${x+w/2}" y="${p[1]+4*k}" text-anchor="middle" fill="#fff" font-size="${11*k}" font-weight="400">${s}</text>`};
+const grab=(d,p,r=22)=>`<circle data-d="${d}" cx="${p[0]}" cy="${p[1]}" r="${r*k}" fill="transparent"/>`;
+function setup(){
+GL=13+st.dV;FR=[-6,5+st.dV,12,12];
+const r=st.a*Math.PI/180,u=[Math.cos(r),Math.sin(r)],v=[-u[1],u[0]];
+G=mode=='ext'?u:[-v[0],-v[1]];Lg=mode=='ext'?v:[-u[0],-u[1]];
+O=[st.m[0]-G[0]*W/2-Lg[0]*L/2,st.m[1]-G[1]*W/2-Lg[1]*L/2];
+const person=mode=='ext'?st.pe:st.pi;
+const low=Math.min(st.pp,person[1],...[at(0,0),at(W,0),at(W,L),at(0,L)].map(p=>p[1]));
+st.sy=Math.min(st.sy,low-1);
+}
+function figure(p){
+const eye=clamp(st.h,1.5,1.8),H=eye/.94,s=H*t(p),b=V(p,0);
+const q=[[-.13,0],[-.07,0],[-.01,.43],[.05,0],[.12,0],[.09,.5],[.11,.79],[.15,.5],[.18,.52],[.13,.81],[.04,.85],[.035,.87],[-.035,.87],[-.04,.85],[-.13,.81],[-.17,.52],[-.14,.5],[-.1,.79],[-.09,.5]].map(a=>[b[0]+a[0]*s,b[1]-a[1]*s]);
+return '<g opacity=".6">'+path(q,1,'ink',1,'','soft')+`<ellipse cx="${b[0]}" cy="${b[1]-.935*s}" rx="${.05*s}" ry="${.065*s}" fill="var(--soft)" stroke="var(--ink)" vector-effect="non-scaling-stroke"/></g>`+hit('person',q,1);
+}
+function solid(){
+const p=[at3(0,0,0),at3(W,0,0),at3(W,0,E),at3(W/2,0,R),at3(0,0,E),at3(0,L,0),at3(W,L,0),at3(W,L,E),at3(W/2,L,R),at3(0,L,E)];
+const f=[[0,1,2,3,4],[0,4,9,5],[5,6,7,8,9],[1,6,7,2],[4,3,8,9],[3,2,7,8],[0,1,6,5]];
+return{p,f};
+}
+function visible(p,f){
+const c=[...at(W/2,L/2),1.8],eye=[st.sx,st.sy,st.h];
+return f.map(i=>{const[a,b,d]=i.map(j=>p[j]),m=[0,1,2].map(n=>b[n]-a[n]),q=[0,1,2].map(n=>d[n]-a[n]);
+let n=[m[1]*q[2]-m[2]*q[1],m[2]*q[0]-m[0]*q[2],m[0]*q[1]-m[1]*q[0]];
+const dp=(x)=>n[0]*(x[0]-a[0])+n[1]*(x[1]-a[1])+n[2]*(x[2]-a[2]);
+if(dp(c)>0)n=n.map(x=>-x);return dp(eye)>0});
+}
+function box3(g0,g1,l0,l1,z0,z1,hitId){
+const eye=[st.sx,st.sy,st.h],A=(n,c)=>[n,c.map(q=>at3(...q))];
+const F=[A([...G,0],[[g1,l0,z0],[g1,l1,z0],[g1,l1,z1],[g1,l0,z1]]),A([-G[0],-G[1],0],[[g0,l0,z0],[g0,l1,z0],[g0,l1,z1],[g0,l0,z1]]),A([...Lg,0],[[g0,l1,z0],[g1,l1,z0],[g1,l1,z1],[g0,l1,z1]]),A([0,0,1],[[g0,l0,z1],[g1,l0,z1],[g1,l1,z1],[g0,l1,z1]]),A([0,0,-1],[[g0,l0,z0],[g1,l0,z0],[g1,l1,z0],[g0,l1,z0]])];
+let o='';
+F.forEach(([n,w])=>{const m=w[0];if(n[0]*(eye[0]-m[0])+n[1]*(eye[1]-m[1])+n[2]*(eye[2]-m[2])>0)o+=path(w.map(V3),1,'ink',1.4,'','fill')});
+return o+hit(hitId,F[2][1].map(V3),1)}
+function building(){
+const{p,f}=solid(),vis=visible(p,f),ext=mode=='ext';
+const edges={};f.forEach((face,i)=>face.forEach((a,j)=>{const b=face[(j+1)%face.length],key=[a,b].sort().join();(edges[key]=edges[key]||[a,b,[]])[2].push(i)}));
+let o='';
+if(ext)f.forEach((face,i)=>{if(vis[i]&&i<6)o+=path(face.map(j=>V3(p[j])),1,'ink',0,'','fill')});
+for(const[a,b,fs]of Object.values(edges)){
+const solidEdge=ext?fs.some(i=>vis[i]):fs.some(i=>i<2||i==6)||(a==3&&b==8)||(a==8&&b==3);
+o+=line(V3(p[a]),V3(p[b]),solidEdge?'ink':'soft',solidEdge?1.8:.8,solidEdge?'':'5 4');
+}
+const hole=(q,face,d)=>{const s=q.map(V3),on=ext?vis[face]:true;return path(s,1,on?'ink':'soft',on?1.4:.8,on?'':'5 4',on?'paper':'none')+hit(d,s,1)};
+const d=st.door,w=st.win;
+o+=hole([at3(d,0,0),at3(d,0,2.1),at3(d+1,0,2.1),at3(d+1,0,0)],0,'door');
+o+=hole([at3(0,w,.9),at3(0,w,2.1),at3(0,w+1.8,2.1),at3(0,w+1.8,.9)],1,'window');
+o+=line(V3(at3(0,w+.9,.9)),V3(at3(0,w+.9,2.1)),ext&&!vis[1]?'soft':'ink',.8,ext&&!vis[1]?'5 4':'');
+if(!ext){
+const[g,l]=st.tb,c=[[g,l],[g+1.4,l],[g+1.4,l+1.2],[g,l+1.2]].map(a=>at(...a)),top=c.map(q=>V(q,.75));
+c.forEach((q,i)=>o+=line(top[i],V(q,0),'ink',1.6));
+o+=path(top,1,'ink',1.6,'','fill')+hit('table',top,1);
+o+=box3(st.cab,st.cab+1,0,.35,st.ch,st.ch+.7,'cabV');
+}
+return o;
+}
+function plan(){
+const ext=mode=='ext',c=[at(0,0),at(W,0),at(W,L),at(0,L)].map(P),inW=(a,b,d)=>P([a[0]+b[0]*d,a[1]+b[1]*d]);
+let o=hit('room',c,1)+`<path d="M${c.join('L')}Z" fill="none" stroke="var(--ink)" stroke-width=".22"/>`;
+o+=line(P(at(W/2,0)),P(at(W/2,L)),'ink',.9,'10 4 2 4');
+const d=st.door,a=at(d,0),b=at(d+1,0),gap=(q,r)=>`<path d="M${P(q)}L${P(r)}" stroke="var(--paper)" stroke-width=".26"/>`;
+o+=gap(a,b)+line(inW(a,Lg,-.11),inW(b,Lg,-.11),'ink',.8);
+const arc=[...Array(10).keys()].map(i=>{const r=i*Math.PI/18;return P([a[0]+G[0]*Math.cos(r)+Lg[0]*Math.sin(r),a[1]+G[1]*Math.cos(r)+Lg[1]*Math.sin(r)])});
+o+=path(arc,0,'ink',.7)+line(P(a),inW(a,Lg,1),'ink',2);
+[a,b].forEach(q=>o+=line(inW(q,Lg,.13),inW(q,Lg,-.13),'ink',2));
+const w=at(0,st.win),z=at(0,st.win+1.8);
+o+=gap(w,z);
+[-.11,0,.11].forEach(n=>o+=line(inW(w,G,n),inW(z,G,n),'ink',n?1.2:.7));
+[w,z].forEach(q=>o+=line(inW(q,G,.11),inW(q,G,-.11),'ink',1.2));
+o+=hit('door',[P(a),P(b)])+hit('window',[P(w),P(z)]);
+const[g,l]=st.tb,tc=[[g,l],[g+1.4,l],[g+1.4,l+1.2],[g,l+1.2]].map(q=>P(at(...q)));
+o+=path(tc,1,'ink',1.2,ext?'5 4':'')+(ext?'':hit('table',tc,1));
+const cg=st.cab,cc=[[cg,0],[cg+1,0],[cg+1,.35],[cg,.35]].map(q=>P(at(...q)));
+o+=path(cc,1,'ink',1.1,'5 4')+(ext?'':hit('cab',cc,1));
+const m=ext?st.pe:st.pi,q=P(m);
+o+=`<ellipse opacity=".6" cx="${q[0]}" cy="${q[1]}" rx=".32" ry=".16" fill="var(--fill)" stroke="var(--ink)" vector-effect="non-scaling-stroke"/>`+dot(q,'ink',4)+grab('person',q);
+o+=line([-5.5,3.6+st.dP],[-4.5,3.6+st.dP],'ink',2)+text([-5.5,3.2+st.dP],'1 m');
+const h=P(at(W+.7,0));
+return o;
+}
+function guides(vp){
+let o='';const S=P([st.sx,st.sy]),pp=-st.pp+st.dP,hl=GL-st.h;
+const cs=[at(0,0),at(W,0),at(W,L),at(0,L)];
+const cross=(o0,dir,z)=>{const n=(st.pp-o0[1])/dir[1];return o0[0]+dir[0]*n};
+const hx=[[cross(at(0,0),G),[0,2.1,E]],[cross(at(0,0),Lg),[0,.9,2.1,E]],[cross(at(W/2,0),Lg),[R]]];
+if(maj){
+vp.forEach(x=>o+=line(S,[x,pp],'blue',.9,'6 4')+line([x,pp],[x,hl],'blue',.7,'2 4'));
+[...cs,at(W/2,0),at(W/2,L)].forEach(q=>{o+=line(S,P(q),'blue',.5)+line([X(q),pp],V(q,0),'blue',.5,'2 4')});
+[[cs[0],cs[1]],[cs[3],cs[2]]].forEach(e=>e.forEach(q=>o+=line(V(q,0),[vp[0],hl],'blue',.5)+line(V(q,E),[vp[0],hl],'blue',.5)));
+[[cs[0],cs[3]],[cs[1],cs[2]]].forEach(e=>e.forEach(q=>o+=line(V(q,0),[vp[1],hl],'blue',.5)+line(V(q,E),[vp[1],hl],'blue',.5)));
+}
+if(hgt){
+const ends=[[cs[0],cs[1]],[cs[0],cs[3]],[at(W/2,0),at(W/2,L)]];
+hx.forEach(([x,z],i)=>{const far=q=>Math.hypot(q[0]-x,q[1]-st.pp),c=ends[i].reduce((a,b)=>far(a)<far(b)?a:b);
+front+=line(P(c),[x,pp],'red',.6,'6 4')+dot([x,pp],'red',2)+line([x,pp],[x,GL],'red',.5,'2 4')+line([x,GL],[x,GL-Math.max(...z)],'red',.8,'7 3');
+if(min)z.forEach(h=>front+=line([x,GL-h],[vp[i?1:0],GL-st.h],'red',.4));
+if(i==0)front+=`<text transform="translate(${x-5*k} ${GL-Math.max(...z)/2}) rotate(-90)" text-anchor="middle" fill="var(--red)" font-size="${10*k}" font-weight="300">Real scale at PP</text>`});
+const mark=(x,z,s)=>front+=line([x-5*k,GL-z],[x+5*k,GL-z],'red',.8)+text([x+9*k,GL-z+4*k],s+' '+z+' m','red');
+if(min){mark(hx[0][0],E,'Eave');mark(hx[0][0],2.1,'Door');mark(hx[1][0],.9,'Sill');mark(hx[1][0],2.1,'Window');mark(hx[2][0],R,'Ridge');}
+}
+if(min){
+const[g,l]=st.tb,pts=[at(st.door,0),at(st.door+1,0),at(0,st.win),at(0,st.win+1.8)];
+if(mode=='int')pts.push(at(g,l),at(g+1.4,l),at(g+1.4,l+1.2),at(g,l+1.2),at(st.cab,.35),at(st.cab+1,.35));
+pts.forEach(q=>o+=line(S,P(q),'red',.5,'4 3')+line([X(q),pp],V(q,0),'red',.5,'2 4'));
+const{p,f}=solid(),cut=[];
+f.forEach(face=>face.forEach((i,j)=>{const a=p[i],b=p[face[(j+1)%face.length]];if((a[1]-st.pp)*(b[1]-st.pp)<0){const n=(st.pp-a[1])/(b[1]-a[1]);cut.push([a[0]+(b[0]-a[0])*n,GL-(a[2]+(b[2]-a[2])*n)])}}));
+if(cut.length>2){const c=[0,1].map(n=>cut.reduce((s,q)=>s+q[n],0)/cut.length);
+cut.sort((a,b)=>Math.atan2(a[1]-c[1],a[0]-c[0])-Math.atan2(b[1]-c[1],b[0]-c[0]));o+=path(cut,1,'red',1.6)}
+}
+return o;
+}
+function render(){
+setup();
+const d=st.pp-st.sy,vp=[st.sx+d*G[0]/G[1],st.sx+d*Lg[0]/Lg[1]],hl=GL-st.h,pp=-st.pp+st.dP;
+const m=mode=='ext'?st.pe:st.pi;
+if(view){box=view;svg.setAttribute('viewBox',box.join(' '))}
+else if(!drag){
+const{p}=solid(),all=[...p.map(V3),...p.map(P),P([st.sx,st.sy]),P(m),P(at(W+1,0)),[vp[0],hl],[vp[1],hl],[-6,FR[1]],[6,FR[1]+12],[-6,-8+st.dP],[6,4+st.dP],[0,hl-.5]];
+const xs=all.map(q=>q[0]),ys=all.map(q=>q[1]);
+box=[Math.min(...xs)-1.5,Math.min(...ys)-1,0,0];box[2]=Math.max(...xs)+1.5-box[0];box[3]=Math.max(...ys)+1-box[1];
+svg.setAttribute('viewBox',box.join(' '));
+}
+k=Math.max(box[2]/svg.clientWidth,box[3]/svg.clientHeight);
+const vw=svg.clientWidth*k,cx=box[0]+box[2]/2,x0=cx-vw,x1=cx+vw;
+let o=`<defs><clipPath id="vc"><rect x="${FR[0]}" y="${FR[1]}" width="${FR[2]}" height="${FR[3]}"/></clipPath></defs><rect x="${FR[0]}" y="${FR[1]}" width="${FR[2]}" height="${FR[3]}" fill="var(--view)" stroke="var(--soft)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+o+=`<rect x="${FR[0]}" y="${-8+st.dP}" width="${FR[2]}" height="12" fill="none" stroke="var(--soft)" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+o+=hit('pp',[[x0,pp],[x1,pp]])+hit('hl',[[x0,hl],[x1,hl]]);
+o+=ghost?`<g clip-path="url(#vc)" style="pointer-events:none"><g class="ghost" transform="translate(0 ${pinSt?st.dV-pinSt.dV:0})">${ghost}</g></g>`:'';
+front='';
+o+=guides(vp);
+const behind=m[1]>st.m[1]&&mode=='ext',fig=figure(m);
+persp=(behind?fig:'')+building()+(behind?'':fig);
+o+=`<g clip-path="url(#vc)">${persp}</g>`+plan();
+o+=line([x0,pp],[x1,pp],'pp',1.3)+line([x0,hl],[x1,hl],'blue',1.3)+line([FR[0],GL],[FR[0]+FR[2],GL],'ink',1.8);
+
+o+=`<g style="pointer-events:none">${front}</g>`;
+const lx=cx-vw/2+8*k;
+o+=tag([lx,pp-14*k],'PP','pp')+tag([lx,hl-14*k],'HL '+st.h.toFixed(2)+' m','blue')+text([FR[0]+.2,GL+14*k],'GL');
+const tab=(x,y,s,d)=>{const w=(s.length*6.6+34)*k,h=22*k,a=`data-d="${d}"`;return `<rect ${a} x="${x}" y="${y-h/2}" width="${w}" height="${h}" rx="${6*k}" fill="var(--ink)"/><text ${a} x="${x+10*k}" y="${y+4*k}" fill="var(--paper)" font-size="${11*k}" font-weight="400">${s}</text><text ${a} x="${x+w-18*k}" y="${y+5*k}" fill="var(--paper)" font-size="${13*k}">↕</text>`};
+o+=tab(FR[0],-8+st.dP-14*k,'Plan','tabP')+tab(FR[0],FR[1]-14*k,'Perspective','tabV');
+if(st.h>1.8)o+=text([lx,hl-22*k],'Bird’s eye view','red');
+vp.forEach(x=>o+=dot([x,hl],'blue')+tag([x,hl+16*k],x==Math.min(...vp)?'VL':'VR','blue','middle'));
+const S=P([st.sx,st.sy]);
+o+=dot(S,'red',7)+tag([S[0]+11*k,S[1]],'SP','red');
+const rh=P(at(W+1,0));
+o+=line(P(at(W,0)),rh,'blue',1,'3 3')+`<circle cx="${rh[0]}" cy="${rh[1]}" r="${16*k}" fill="var(--blue)"/><text x="${rh[0]}" y="${rh[1]+7*k}" font-size="${20*k}" text-anchor="middle" fill="var(--paper)">↻</text>`+text([rh[0]+20*k,rh[1]+4*k],Math.round(st.a)+'°','blue')+grab('rot',rh,28)+grab('sp',S,24);
+svg.innerHTML=o;
+for(const b of['ext','int'])document.getElementById(b).setAttribute('aria-pressed',mode==b);
+document.getElementById('maj').setAttribute('aria-pressed',maj);
+document.getElementById('min').setAttribute('aria-pressed',min);
+ui();
+}
+const world=e=>{const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return[q.x,-q.y]};
+svg.onpointerdown=e=>{const d=e.target.dataset.d;if(!d)return;svg.setPointerCapture(e.pointerId);drag={d,p:world(e),s:JSON.parse(JSON.stringify(st))}};
+svg.onpointermove=e=>{
+if(!drag)return;
+const{d,p,s}=drag,q=world(e),dx=q[0]-p[0],dy=q[1]-p[1],dG=dx*G[0]+dy*G[1],dL=dx*Lg[0]+dy*Lg[1],key=mode=='ext'?'pe':'pi';
+if(d=='tabP')st.dP=s.dP-dy;
+if(d=='tabV')st.dV=s.dV-dy;
+if(d=='sp'){st.sx=s.sx+dx;st.sy=Math.min(s.sy+dy,st.pp-1)}
+if(d=='pp')st.pp=Math.max(s.pp+dy,st.sy+1);
+if(d=='hl')st.h=clamp(s.h+dy,.3,7);
+if(d=='room'){st.m=[s.m[0]+dx,s.m[1]+dy];st.pi=[s.pi[0]+dx,s.pi[1]+dy]}
+if(d=='rot'){const ang=a=>Math.atan2(a[1]+s.dP-s.m[1],a[0]-s.m[0]);let da=(ang(q)-ang(p))*180/Math.PI;da=((da+540)%360)-180;st.a=clamp(s.a+da,10,80)}
+if(d=='cab')st.cab=clamp(s.cab+dG,.1,W-1.1);
+if(d=='cabV'){const tt=(st.pp-st.sy)/(at(s.cab+.5,.17)[1]-st.sy);st.ch=clamp(s.ch+dy/tt,.9,2.25)}
+if(d=='door')st.door=clamp(s.door+dG,.1,W-1.1);
+if(d=='window')st.win=clamp(s.win+dL,.1,L-1.9);
+if(d=='table')st.tb=[clamp(s.tb[0]+dG,.1,W-1.5),clamp(s.tb[1]+dL,.1,L-1.3)];
+if(d=='person')st[key]=[s[key][0]+dx,s[key][1]+dy];
+render();
+};
+svg.onpointerup=svg.onpointercancel=()=>{drag=null;render()};
+const on=(id,fn)=>document.getElementById(id).onclick=()=>{fn();render()};
+on('ext',()=>{mode='ext';ghost=''});on('int',()=>{mode='int';ghost=''});
+on('maj',()=>maj=!maj);on('min',()=>min=!min);
+on('pin',()=>ghost=persp.replace(/ data-d="\w+"/g,''));
+on('unpin',()=>ghost='');
+on('reset',()=>{st=init();ghost='';view=null});
+on('home',()=>view=null);
+// CAD-style view: wheel zooms at the cursor, middle drag or empty-space drag pans, pinch zooms
+const tips=new Map();let pan=null;
+const [down,move,up]=[svg.onpointerdown,svg.onpointermove,svg.onpointerup];
+const pt=(x,y)=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());
+function zoom(f,x,y){const p=pt(x,y);f=clamp(f,2/box[2],3000/box[2]);view=[p.x-(p.x-box[0])*f,p.y-(p.y-box[1])*f,box[2]*f,box[3]*f];render()}
+const shift=(dx,dy)=>{view=[box[0]-dx*k,box[1]-dy*k,box[2],box[3]];render()};
+const two=()=>{const[a,b]=[...tips.values()];return{x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}};
+svg.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*(e.deltaMode?16:1)*.0015),e.clientX,e.clientY)},{passive:false});
+svg.addEventListener('mousedown',e=>{if(e.button==1)e.preventDefault()});
+svg.onpointerdown=e=>{
+if(e.button>1)return;
+tips.set(e.pointerId,[e.clientX,e.clientY]);svg.setPointerCapture(e.pointerId);
+if(tips.size>1){drag=null;pan=null}
+else if(e.button==1||!e.target.dataset.d)pan=[e.clientX,e.clientY];
+else down(e);
+};
+svg.onpointermove=e=>{
+if(!tips.has(e.pointerId))return;
+const before=tips.size==2&&two();
+tips.set(e.pointerId,[e.clientX,e.clientY]);
+if(before){const now=two();shift(now.x-before.x,now.y-before.y);zoom(before.d/now.d,now.x,now.y)}
+else if(pan){const[x,y]=pan;pan=[e.clientX,e.clientY];shift(e.clientX-x,e.clientY-y)}
+else move(e);
+};
+svg.onpointerup=svg.onpointercancel=e=>{tips.delete(e.pointerId);pan=null;if(drag)up(e)};
+const $=id=>document.getElementById(id),pnl=$('panel'),sb=$('showset'),mn=document.querySelector('main');
+const setP=o=>{pnl.hidden=!o;sb.hidden=o;mn.classList.toggle('nop',!o);render()};
+$('hideset').onclick=()=>setP(false);sb.onclick=()=>setP(true);
+const mid=()=>{const r=svg.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
+$('zin').onclick=()=>zoom(.8,...mid());$('zout').onclick=()=>zoom(1.25,...mid());
+let pinSt=null;
+for(const[id,f]of[['pin',()=>pinSt=JSON.parse(JSON.stringify(st))],['unpin',()=>pinSt=null],['reset',()=>pinSt=null]]){const old=$(id).onclick;$(id).onclick=()=>{f();old()}}
+function ui(){
+const d=st.pp-st.sy,vx=[d*G[0]/G[1],d*Lg[0]/Lg[1]],f=n=>n.toFixed(2)+' m';
+$('ro').innerHTML=`<dt>SP to PP</dt><dd>${f(d)}</dd><dt>Eye height</dt><dd>${f(st.h)}</dd><dt>Object angle</dt><dd>${Math.round(st.a)}°</dd><dt>SP to VL</dt><dd>${f(Math.hypot(d,Math.min(...vx)))}</dd><dt>SP to VR</dt><dd>${f(Math.hypot(d,Math.max(...vx)))}</dd>`;
+let h='Pin a view, then change one thing to see what it does.';
+if(pinSt){const c=k=>Math.abs(st[k]-pinSt[k])>.005,pc=c('pp'),sp=c('sx')||c('sy'),an=c('a'),hh=c('h'),n=[pc,sp,an,hh].filter(Boolean).length;
+h=n==0?'Nothing has changed yet.':n>1?'Several things changed. Change one at a time to see its effect.':pc?'Only the PP moved: same shape, new size.':sp?'The SP moved: you look from a new spot, so the shape changes.':an?'The angle changed: the VPs move.':'Only the HL moved: same room, new eye level.'}
+$('hint').textContent=h}
+addEventListener('resize',render);
+render();
+</script></body></html>
